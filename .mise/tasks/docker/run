@@ -19,4 +19,5 @@ docker run -p $PORT:$CONTAINER_PORT \
 	-e "APP_CORS_ALLOW_ORIGINS=http://localhost:$PORT" \
 	-e "APP_FRONTEND_URL=http://localhost:$PORT" \
 	-v ./backend/data:/app/data \
+	-v ./backend/config:/app/config \
 	$CONTAINER_NAME
