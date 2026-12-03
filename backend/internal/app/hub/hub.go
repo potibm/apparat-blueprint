@@ -56,22 +56,21 @@ func NewServer(cfg Config) (*Server, error) {
 	}, nil
 }
 
-// staticFileSystem adapts an fs.FS to the ServeFileSystem interface expected by
-// gin-contrib/static. This lets the router be tested with an in-memory fstest.MapFS.
+// staticFileSystem adapts an http.FileSystem to the ServeFileSystem interface
+// expected by gin-contrib/static. Embedding http.FileSystem (via http.FS) is
+// important: http.FS accepts paths with a leading slash, whereas a raw fs.FS
+// does not. static.Serve passes the full request path (e.g. /assets/app.js),
+// so using the raw fs.FS here would make every static asset 404.
 type staticFileSystem struct {
-	fsys fs.FS
-}
-
-func (s staticFileSystem) Open(name string) (http.File, error) {
-	return http.FS(s.fsys).Open(name)
+	http.FileSystem
 }
 
 func (s staticFileSystem) Exists(prefix, path string) bool {
-	if len(prefix) > 1 {
+	if len(prefix) > 1 && strings.HasPrefix(path, prefix) {
 		path = strings.TrimPrefix(path, prefix)
 	}
 
-	_, err := s.fsys.Open(path)
+	_, err := s.Open(path)
 
 	return err == nil
 }
@@ -141,7 +140,7 @@ func (s *Server) setupRouter() (*gin.Engine, error) {
 		return nil, fmt.Errorf("create embedded folder: %w", err)
 	}
 
-	r.Use(static.Serve("/", staticFileSystem{fsys: folder}))
+	r.Use(static.Serve("/", staticFileSystem{FileSystem: http.FS(folder)}))
 
 	api := r.Group("/api")
 	api.GET("/config", s.handleGetPublicConfig)
