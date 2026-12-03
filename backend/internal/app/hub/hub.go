@@ -2,8 +2,8 @@ package hub
 
 import (
 	"context"
-	"embed"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -27,7 +27,7 @@ const (
 
 type Config struct {
 	Port        int
-	StaticFiles embed.FS
+	StaticFiles fs.FS
 	Cfg         config.Config
 
 	// RegisterAdminRoutes attaches business endpoints to the protected
@@ -38,7 +38,7 @@ type Config struct {
 
 type Server struct {
 	port                int
-	staticFiles         embed.FS
+	staticFiles         fs.FS
 	cfg                 config.Config
 	registerAdminRoutes func(*gin.RouterGroup)
 	logger              *slog.Logger
@@ -54,6 +54,26 @@ func NewServer(cfg Config) (*Server, error) {
 		registerAdminRoutes: cfg.RegisterAdminRoutes,
 		logger:              logger.With("component", "HubServer"),
 	}, nil
+}
+
+// staticFileSystem adapts an fs.FS to the ServeFileSystem interface expected by
+// gin-contrib/static. This lets the router be tested with an in-memory fstest.MapFS.
+type staticFileSystem struct {
+	fsys fs.FS
+}
+
+func (s staticFileSystem) Open(name string) (http.File, error) {
+	return http.FS(s.fsys).Open(name)
+}
+
+func (s staticFileSystem) Exists(prefix, path string) bool {
+	if len(prefix) > 1 {
+		path = strings.TrimPrefix(path, prefix)
+	}
+
+	_, err := s.fsys.Open(path)
+
+	return err == nil
 }
 
 func (s *Server) Run(ctx context.Context) error {
@@ -116,12 +136,12 @@ func (s *Server) setupRouter() (*gin.Engine, error) {
 	r.Static("/media", "./data/media")
 	r.Static("/style", "./data/style")
 
-	folder, err := static.EmbedFolder(s.staticFiles, "assets")
+	folder, err := fs.Sub(s.staticFiles, "assets")
 	if err != nil {
 		return nil, fmt.Errorf("create embedded folder: %w", err)
 	}
 
-	r.Use(static.Serve("/", folder))
+	r.Use(static.Serve("/", staticFileSystem{fsys: folder}))
 
 	api := r.Group("/api")
 	api.GET("/config", s.handleGetPublicConfig)
@@ -157,8 +177,17 @@ func (s *Server) setupRouter() (*gin.Engine, error) {
 	}
 
 	r.NoRoute(func(c *gin.Context) {
-		if !strings.HasPrefix(c.Request.RequestURI, "/api") && !strings.Contains(c.Request.RequestURI, ".") {
-			file, _ := s.staticFiles.ReadFile("assets/index.html")
+		// Use the path only: RequestURI includes the query string, and OAuth
+		// authorization codes may contain dots. Testing the raw URI would then
+		// mistake the callback (e.g. /auth-callback?code=xVP...abc) for a static
+		// asset and skip the SPA fallback, returning a bare 404.
+		path := c.Request.URL.Path
+		if !strings.HasPrefix(path, "/api") && !strings.Contains(path, ".") {
+			file, err := fs.ReadFile(folder, "index.html")
+			if err != nil {
+				return
+			}
+
 			c.Data(
 				http.StatusOK,
 				"text/html; charset=utf-8",

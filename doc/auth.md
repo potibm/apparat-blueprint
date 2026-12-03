@@ -29,7 +29,7 @@ auth:
 
 1. **Frontend**: When `auth.type` is `oidc`, the admin app bootstraps a `UserManager` from `oidc-client-ts` using the authority and client ID from `/api/config`.
 2. **Login**: The user clicks "Login with {Name}" on the custom login page. This triggers `signinRedirect()` to the OIDC provider.
-3. **Callback**: After successful authentication, the provider redirects back to the app root (`https://apparat-blueprint.test/?code=...`). React Admin's login page detects the `code` parameter and `authProvider.handleCallback()` exchanges it for tokens. There is deliberately **no** separate `/auth-callback` route — the redirect URI is the origin root.
+3. **Callback**: After successful authentication, the provider redirects back to the admin callback route (`https://apparat-blueprint.test/auth-callback?code=...`). React Admin registers that route automatically and runs `authProvider.handleCallback()` to exchange the `code` for tokens. The redirect must **not** target the app root `/`: the admin UI at the root never processes the authorization code.
 4. **API Calls**: The `dataProvider` automatically attaches the access token as a `Bearer` header to every `/api/admin` request.
 5. **Backend Validation**: The `AuthMiddleware` verifies the JWT signature and issuer against the configured OIDC provider. Valid tokens inject the `userID` into the Gin context and GORM request context.
 6. **Audit Trail**: The GORM audit callbacks automatically populate `created_by`, `modified_by`, and `deleted_by` fields on all models that embed `AuditModel`.
