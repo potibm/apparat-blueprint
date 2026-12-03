@@ -15,7 +15,8 @@ func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 
 	staticFS := fstest.MapFS{
-		"assets/index.html": &fstest.MapFile{Data: []byte("<html>INDEX</html>")},
+		"assets/index.html":    &fstest.MapFile{Data: []byte("<html>INDEX</html>")},
+		"assets/assets/app.js": &fstest.MapFile{Data: []byte("console.log(1)")},
 	}
 
 	srv, err := NewServer(Config{
@@ -48,6 +49,15 @@ func TestRouterSPAFallback(t *testing.T) {
 		{"root", "/", http.StatusOK, "INDEX"},
 		{"admin", "/admin", http.StatusOK, "INDEX"},
 		{"admin nested", "/admin/orders", http.StatusOK, "INDEX"},
+		{
+			// Regression: static assets are referenced as /assets/... but live
+			// under assets/assets/ in the embedded FS. A raw fs.FS rejects the
+			// leading slash, so every asset would 404 without the http.FS wrapper.
+			"static asset",
+			"/assets/app.js",
+			http.StatusOK,
+			"console.log(1)",
+		},
 		{
 			// Regression: OAuth codes can contain dots. The fallback must look at
 			// the path only, not the whole request URI, or this returns a bare 404.
