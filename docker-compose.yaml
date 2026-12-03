@@ -14,7 +14,7 @@ services:
   # Traefik Reverse Proxy
   # --------------------------------------------------------
   traefik:
-    image: traefik:v3.7
+    image: traefik:v3.8
     command:
       - "--api.insecure=true"
       - "--providers.docker=true"
@@ -39,7 +39,7 @@ services:
   # Identity
   # --------------------------------------------------------
   dex:
-    image: ghcr.io/dexidp/dex:v2.38.0
+    image: ghcr.io/dexidp/dex:v2.46.1
     volumes:
       - ./infra/dex-config.yaml:/etc/dex/config.docker.yaml
     labels:
