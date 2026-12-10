@@ -13,7 +13,7 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@sentry/react": "^11.23.0",
+    "@sentry/react": "^11.24.0",
     "@tailwindcss/vite": "^4.3.5",
     "@uiw/react-md-editor": "^4.2.6",
     "dayjs": "^1.11.23",
