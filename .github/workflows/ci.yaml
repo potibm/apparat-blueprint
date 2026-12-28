@@ -90,10 +90,28 @@ jobs:
   # ==========================================
   # 5. SONARQUBE ANALYSIS
   # ==========================================
+  sonar_check:
+    name: Check SonarQube Token
+    runs-on: ubuntu-26.04
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check if SONAR_TOKEN is set
+        id: check
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
   sonarqube:
     name: SonarQube Analysis
+    if: needs.sonar_check.outputs.enabled == 'true'
     runs-on: ubuntu-26.04
-    needs: test
+    needs: [test, sonar_check]
     permissions:
       contents: read
     steps:
